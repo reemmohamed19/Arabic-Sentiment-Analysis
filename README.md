@@ -20,7 +20,6 @@ and duplicates (on normalized text), then makes a stratified 70/15/15 split with
 |---|---|---|---|
 | Paper: BERT-FiT, IMDb (English) | 5.40 | 94.60 | - |
 | Paper: BERT-FiT, Yelp P. (English) | 2.28 | 97.72 | - |
-| BiLSTM baseline (HARD) | 5.69 | 94.31 | 0.9431 |
 | **AraBERT, BERT-FiT (HARD)** | **3.80** | **96.20** | **0.9620** |
 
 ## Project parts

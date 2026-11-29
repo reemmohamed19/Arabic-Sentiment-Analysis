@@ -1,11 +1,4 @@
-"""Shared code for the AraBERT experiments.
-
-Re-implementation of the BERT-FiT setting of
-    Sun, Qiu, Xu, Huang. "How to Fine-Tune BERT for Text Classification?" (2019),
-applied to Arabic hotel reviews (HARD).
-
-Everything that the paper specifies is a default in ``PAPER_CFG`` below (with the paper section in the comment).
-"""
+# Fine-tuning AraBERT for sentiment classification (BERT-FiT from Sun et al., 2019)
 
 import gc
 import json
@@ -23,31 +16,30 @@ from torch.optim.lr_scheduler import LambdaLR
 from torch.utils.data import DataLoader, Dataset
 from transformers import AutoConfig, AutoModel, AutoModelForMaskedLM, AutoTokenizer, get_linear_schedule_with_warmup
 
-# --------------------------------------------------------------------------------------
-# Settings
-# --------------------------------------------------------------------------------------
+# ---------------- Settings (same values as the paper) ----------------
 PAPER_CFG = dict(
-    base_model='aubmindlab/bert-base-arabertv02',  # paper: BERT-base (12 blocks, 12 heads, hidden 768), Sec. 3
-    text_col='bert_text',                           # light-cleaned review text (see notebook 01)
+    base_model='aubmindlab/bert-base-arabertv02',  # Arabic BERT-base
+    text_col='bert_text',                           # cleaned text column
     label_col='label',
-    max_len=512,                                    # paper: BERT takes at most 512 tokens, Sec. 3 / 5.3.1
-    head_len=128, tail_len=382,                     # paper: head+tail truncation (first 128 + last 382), Sec. 5.3.1
-    batch_size=24,                                  # paper: 24, Sec. 5.2
-    epochs=4,                                       # paper: max 4 epochs, keep the best model on validation, Sec. 5.2
-    lr=2e-5,                                        # paper: base learning rate 2e-5, Sec. 5.2
-    layer_decay=0.95,                               # paper: xi = 0.95, Sec. 5.3.4 (Table 4)
-    warmup_prop=0.1,                                # paper: warm-up proportion 0.1, Sec. 5.2
-    stlr_ratio=32,                                  # ULMFiT slanted triangular LR (Howard & Ruder), ratio = 32
-    dropout=0.1,                                    # paper: dropout always 0.1, Sec. 5.2
-    betas=(0.9, 0.999),                             # paper: Adam beta1=0.9, beta2=0.999, Sec. 5.2
-    weight_decay=0.0,                               # plain Adam as in the paper (no weight decay)
-    clip=1.0,                                       # not in the paper; standard BERT gradient clipping (our addition)
-    fp16=True,                                      # not in the paper; mixed precision for the free GPU (our addition)
+    max_len=512,                                    # max tokens per review
+    head_len=128, tail_len=382,                     # long reviews: keep first 128 + last 382 tokens
+    batch_size=24,
+    epochs=4,
+    lr=2e-5,
+    layer_decay=0.95,                               # lower layers get a smaller learning rate
+    warmup_prop=0.1,                                # warm-up for the first 10% of steps
+    stlr_ratio=32,
+    dropout=0.1,
+    betas=(0.9, 0.999),
+    weight_decay=0.0,
+    clip=1.0,                                       # gradient clipping
+    fp16=True,                                      # mixed precision (faster on GPU)
 )
 
 LABEL_NAMES = ['Negative', 'Positive']
 
 
+# fix random seeds so results can be reproduced
 def set_seed(seed):
     random.seed(seed)
     np.random.seed(seed)
@@ -58,21 +50,21 @@ def set_seed(seed):
     torch.backends.cudnn.benchmark = False
 
 
+# use the GPU if available
 def get_device():
     return torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
 
+# clear GPU memory
 def free_gpu():
     gc.collect()
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
 
 
-# --------------------------------------------------------------------------------------
-# Data
-# --------------------------------------------------------------------------------------
+# ---------------- Data ----------------
+# load train / val / test files made in notebook 01
 def load_splits(proc_dir, text_col='bert_text', label_col='label'):
-    """Read train.csv / val.csv / test.csv created by notebook 01."""
     splits = {}
     for name in ('train', 'val', 'test'):
         df = pd.read_csv(Path(proc_dir) / f'{name}.csv')
@@ -83,13 +75,9 @@ def load_splits(proc_dir, text_col='bert_text', label_col='label'):
     return splits
 
 
+# cut long reviews: keep the beginning and the end
 def head_tail_ids(token_ids, max_len=512, head_len=128, tail_len=382):
-    """Keep the first `head_len` and the last `tail_len` word pieces of a long text (paper Sec. 5.3.1).
-
-    The budget is max_len - 2 because [CLS] and [SEP] are added afterwards.
-    Texts that fit in the budget are returned unchanged.
-    """
-    budget = max_len - 2
+    budget = max_len - 2  # leave room for [CLS] and [SEP]
     if len(token_ids) <= budget:
         return list(token_ids)
     head = min(head_len, budget)
@@ -97,8 +85,8 @@ def head_tail_ids(token_ids, max_len=512, head_len=128, tail_len=382):
     return list(token_ids[:head]) + (list(token_ids[-tail:]) if tail > 0 else [])
 
 
+# tokenize all reviews once and keep the token ids
 class ReviewDataset(Dataset):
-    """Pre-tokenizes all texts once (word pieces, head+tail truncation) and keeps the ids."""
 
     def __init__(self, texts, labels, tokenizer, cfg):
         raw_ids = tokenizer(list(map(str, texts)), add_special_tokens=False, truncation=False,
@@ -115,8 +103,8 @@ class ReviewDataset(Dataset):
         return self.ids[i], self.labels[i]
 
 
+# pad each batch to the length of its longest review
 class PadCollator:
-    """Dynamic padding: pad every batch to its own longest sequence."""
 
     def __init__(self, pad_id):
         self.pad_id = pad_id
@@ -132,6 +120,7 @@ class PadCollator:
         return input_ids, attention, labels
 
 
+# build a DataLoader from a dataframe
 def make_loader(df, tokenizer, cfg, shuffle, seed=0, batch_size=None):
     ds = ReviewDataset(df[cfg['text_col']].tolist(), df[cfg['label_col']].tolist(), tokenizer, cfg)
     gen = torch.Generator().manual_seed(seed)
@@ -140,16 +129,15 @@ def make_loader(df, tokenizer, cfg, shuffle, seed=0, batch_size=None):
                       collate_fn=PadCollator(pad_id))
 
 
-# --------------------------------------------------------------------------------------
-# Model: paper Eq. (1)  p(c|h) = softmax(W h),  h = final hidden state of [CLS]
-# --------------------------------------------------------------------------------------
+# ---------------- Model ----------------
+# AraBERT + one linear layer on the [CLS] token -> 2 classes
 class AraBertClsClassifier(nn.Module):
     def __init__(self, base_model, num_labels=2, dropout=0.1):
         super().__init__()
         config = AutoConfig.from_pretrained(base_model, hidden_dropout_prob=dropout,
                                             attention_probs_dropout_prob=dropout)
         self.encoder = AutoModel.from_pretrained(base_model, config=config)
-        self.encoder.pooler = None            # the paper uses the raw [CLS] state, not BERT's pooler
+        self.encoder.pooler = None            # use [CLS] directly, no pooler
         self.dropout = nn.Dropout(dropout)
         self.classifier = nn.Linear(config.hidden_size, num_labels)
         nn.init.normal_(self.classifier.weight, std=0.02)
@@ -160,15 +148,9 @@ class AraBertClsClassifier(nn.Module):
         return self.classifier(self.dropout(hidden[:, 0]))
 
 
-# --------------------------------------------------------------------------------------
-# Optimizer: layer-wise decreasing learning rate (paper Sec. 4.1, Eq. 2) and slanted triangular schedule
-# --------------------------------------------------------------------------------------
+# ---------------- Optimizer ----------------
+# give each layer its own learning rate: top layer = lr, each lower layer = previous * 0.95
 def layerwise_param_groups(model, base_lr, xi):
-    """Top encoder block and the classifier get `base_lr`; every lower block gets xi times the one above.
-
-    lr(block i) = base_lr * xi^(L-1-i),  lr(embeddings) = base_lr * xi^L,  with L = number of blocks.
-    xi = 1.0 gives the same rate to every layer.
-    """
     n_layers = model.encoder.config.num_hidden_layers
     used = set()
 
@@ -187,12 +169,8 @@ def layerwise_param_groups(model, base_lr, xi):
     return groups
 
 
+# learning rate schedule: goes up during warm-up, then goes down until the end
 def stlr_factor(step, total_steps, cut_frac=0.1, ratio=32):
-    """Slanted triangular learning-rate multiplier (Howard & Ruder, 2018), used by the paper.
-
-    The rate rises linearly from lr/ratio to lr during the first `cut_frac` of the steps (the warm-up),
-    then decays linearly back to lr/ratio at the last step.
-    """
     cut = max(1, int(total_steps * cut_frac))
     if step < cut:
         p = step / cut
@@ -202,6 +180,7 @@ def stlr_factor(step, total_steps, cut_frac=0.1, ratio=32):
     return (1.0 + p * (ratio - 1)) / ratio
 
 
+# Adam optimizer + learning rate schedule
 def build_optimizer(model, cfg, total_steps, xi=None):
     xi = cfg['layer_decay'] if xi is None else xi
     groups = layerwise_param_groups(model, cfg['lr'], xi)
@@ -210,9 +189,8 @@ def build_optimizer(model, cfg, total_steps, xi=None):
     return optimizer, scheduler
 
 
-# --------------------------------------------------------------------------------------
-# Evaluation
-# --------------------------------------------------------------------------------------
+# ---------------- Evaluation ----------------
+# accuracy, error rate, precision, recall, F1 and confusion matrix
 def compute_metrics(labels, preds):
     labels, preds = np.asarray(labels), np.asarray(preds)
     acc = accuracy_score(labels, preds)
@@ -227,6 +205,7 @@ def compute_metrics(labels, preds):
     }
 
 
+# run the model on a dataset and return loss, probabilities and predictions
 @torch.no_grad()
 def predict(model, loader, device, use_amp):
     model.eval()
@@ -245,15 +224,9 @@ def predict(model, loader, device, use_amp):
     return total_loss / n, probs, probs.argmax(axis=1), np.concatenate(all_labels)
 
 
-# --------------------------------------------------------------------------------------
-# Training
-# --------------------------------------------------------------------------------------
+# ---------------- Training ----------------
+# train on train set, check validation after each epoch, keep the best epoch
 def train_model(cfg, splits, seed, base_model=None, xi=None, device=None, smoke=False, verbose=True):
-    """Fine-tune on the training split; select the best epoch on the VALIDATION split only.
-
-    Returns (model with the best weights, tokenizer, history, best_epoch). The test split is never touched here.
-    smoke=True runs a tiny 1-epoch check of the whole pipeline (256 train / 128 val samples).
-    """
     device = device or get_device()
     use_amp = bool(cfg['fp16']) and device.type == 'cuda'
     base = str(base_model or cfg['base_model'])
@@ -261,7 +234,7 @@ def train_model(cfg, splits, seed, base_model=None, xi=None, device=None, smoke=
 
     train_df, val_df = splits['train'], splits['val']
     epochs = cfg['epochs']
-    if smoke:
+    if smoke:  # quick test run on a small sample
         train_df = train_df.sample(min(256, len(train_df)), random_state=seed)
         val_df = val_df.sample(min(128, len(val_df)), random_state=seed)
         epochs = 1
@@ -281,6 +254,7 @@ def train_model(cfg, splits, seed, base_model=None, xi=None, device=None, smoke=
     history, best_key, best_epoch, best_state = [], None, 0, None
     start = time.time()
     for epoch in range(1, epochs + 1):
+        # train one epoch
         model.train()
         running, seen = 0.0, 0
         for input_ids, attention, labels in train_loader:
@@ -298,13 +272,14 @@ def train_model(cfg, splits, seed, base_model=None, xi=None, device=None, smoke=
             running += loss.item() * labels.size(0)
             seen += labels.size(0)
 
+        # evaluate on validation
         val_loss, _, val_preds, val_labels = predict(model, val_loader, device, use_amp)
         val = compute_metrics(val_labels, val_preds)
         record = {'epoch': epoch, 'train_loss': running / seen, 'val_loss': val_loss,
                   'val_accuracy': val['accuracy'], 'val_error_rate_pct': val['error_rate_pct'],
                   'val_macro_f1': val['macro_f1']}
         history.append(record)
-        # best epoch = lowest validation error rate (the paper's metric); ties -> lower validation loss
+        # save this epoch if it has the lowest validation error so far
         key = (record['val_error_rate_pct'], record['val_loss'])
         if best_key is None or key < best_key:
             best_key, best_epoch = key, epoch
@@ -314,14 +289,15 @@ def train_model(cfg, splits, seed, base_model=None, xi=None, device=None, smoke=
                   f'val_err={record["val_error_rate_pct"]:.2f}% val_f1={val["macro_f1"]:.4f} '
                   f'({(time.time() - start) / 60:.1f} min)')
 
+    # go back to the best epoch's weights
     model.load_state_dict(best_state)
     if verbose:
         print(f'Best epoch on validation: {best_epoch}')
     return model, tokenizer, history, best_epoch
 
 
+# evaluate the final model on the test set
 def test_model(model, tokenizer, test_df, cfg, device=None):
-    """Evaluate on the TEST split. Call this once per trained model, after every choice has been made."""
     device = device or get_device()
     use_amp = bool(cfg['fp16']) and device.type == 'cuda'
     loader = make_loader(test_df, tokenizer, cfg, shuffle=False, batch_size=64)
@@ -331,9 +307,7 @@ def test_model(model, tokenizer, test_df, cfg, device=None):
     return metrics, preds, probs
 
 
-# --------------------------------------------------------------------------------------
-# Saving results
-# --------------------------------------------------------------------------------------
+# ---------------- Saving results ----------------
 def save_json(path, obj):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     with open(path, 'w', encoding='utf-8') as f:
@@ -348,9 +322,8 @@ def make_result(variant, seed, cfg, history, best_epoch, test_metrics, extra=Non
     return result
 
 
+# train + test one model and save the result (skip if already saved)
 def run_experiment(cfg, splits, variant, seed, out_dir, base_model=None, xi=None, device=None):
-    """Train + test one model and save `<variant>_seed<seed>.json`. Skips the run if the file already exists
-    (so a long experiment can be resumed after a Colab disconnect)."""
     path = Path(out_dir) / f'{variant}_seed{seed}.json'
     if path.exists():
         print(f'[skip] {path.name} already exists')
@@ -367,9 +340,8 @@ def run_experiment(cfg, splits, variant, seed, out_dir, base_model=None, xi=None
     return result
 
 
-# --------------------------------------------------------------------------------------
-# Plots
-# --------------------------------------------------------------------------------------
+# ---------------- Plots ----------------
+# loss and validation error per epoch
 def plot_training_curves(history, best_epoch, path, title='AraBERT'):
     import matplotlib.pyplot as plt
     ep = [h['epoch'] for h in history]
@@ -386,6 +358,7 @@ def plot_training_curves(history, best_epoch, path, title='AraBERT'):
     plt.show()
 
 
+# confusion matrix plot
 def plot_confusion_matrix(cm, path, title='Test confusion matrix'):
     import matplotlib.pyplot as plt
     cm = np.asarray(cm)
@@ -405,13 +378,9 @@ def plot_confusion_matrix(cm, path, title='Test confusion matrix'):
     plt.show()
 
 
+# ---------------- Bonus: further pre-training (used in notebook 04) ----------------
+# masked language model batches: hide 15% of the tokens so the model learns to predict them
 class MLMCollator:
-    """BERT masked-language-model batches (own implementation of the original BERT recipe).
-
-    15% of the non-special tokens are selected; of those, 80% become [MASK], 10% become a random token and
-    10% are left unchanged. `labels` holds the original id at the selected positions and -100 elsewhere.
-    At least one token per batch is always selected (otherwise the loss would be NaN).
-    """
 
     def __init__(self, tokenizer, vocab_size, mlm_prob=0.15):
         self.pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else 0
@@ -431,7 +400,7 @@ class MLMCollator:
         special = (input_ids == self.pad_id) | (input_ids == self.cls_id) | (input_ids == self.sep_id)
         probs = torch.full(input_ids.shape, self.mlm_prob).masked_fill(special, 0.0)
         selected = torch.bernoulli(probs).bool()
-        if not selected.any():                                   # never return an all-ignored batch
+        if not selected.any():                                   # make sure at least one token is selected
             candidates = (~special).nonzero()
             r, c = candidates[torch.randint(len(candidates), (1,))][0]
             selected[r, c] = True
@@ -445,17 +414,9 @@ class MLMCollator:
         return {'input_ids': input_ids, 'attention_mask': attention, 'labels': labels}
 
 
-# --------------------------------------------------------------------------------------
-# Bonus: within-task further pre-training (paper Sec. 4.2 and 5.4.1), masked language modelling only
-# --------------------------------------------------------------------------------------
+# continue pre-training AraBERT on the training reviews, then save it
 def further_pretrain_mlm(texts, base_model, out_dir, epochs=3, batch_size=32, max_len=128, lr=5e-5,
                          warmup_prop=0.1, mlm_prob=0.15, weight_decay=0.01, seed=42, device=None, fp16=True):
-    """Continue masked-language-model pre-training of the encoder on the TRAINING texts only.
-
-    Paper settings (Sec. 5.2): batch 32, max length 128, lr 5e-5, 10% warm-up. The paper trains 100k steps with
-    MLM + next-sentence prediction; here we run a few epochs of MLM only (see notebook 04 for the reason).
-    Saves the adapted model and tokenizer to `out_dir`.
-    """
     device = device or get_device()
     use_amp = fp16 and device.type == 'cuda'
     set_seed(seed)
@@ -504,9 +465,7 @@ def further_pretrain_mlm(texts, base_model, out_dir, epochs=3, batch_size=32, ma
     return str(out_dir)
 
 
-# --------------------------------------------------------------------------------------
-# Demo helpers
-# --------------------------------------------------------------------------------------
+# ---------------- Save / load the model (for the demo) ----------------
 def save_demo_model(model, tokenizer, cfg, out_dir):
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -527,9 +486,9 @@ def load_demo_model(model_dir, device=None):
     return model.to(device).eval(), tokenizer, meta
 
 
+# predict [negative, positive] probabilities for new reviews
 @torch.no_grad()
 def predict_texts(model, tokenizer, texts, meta, device=None):
-    """Probabilities [negative, positive] for a list of raw review strings."""
     device = device or next(model.parameters()).device
     cls_id, sep_id = tokenizer.cls_token_id, tokenizer.sep_token_id
     raw = tokenizer(list(texts), add_special_tokens=False, truncation=False, verbose=False)['input_ids']

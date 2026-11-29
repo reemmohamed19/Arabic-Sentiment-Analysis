@@ -1,0 +1,22 @@
+{
+  "base_model": "aubmindlab/bert-base-arabertv02",
+  "text_col": "bert_text",
+  "label_col": "label",
+  "max_len": 512,
+  "head_len": 128,
+  "tail_len": 382,
+  "batch_size": 24,
+  "epochs": 4,
+  "lr": 2e-05,
+  "layer_decay": 0.95,
+  "warmup_prop": 0.1,
+  "stlr_ratio": 32,
+  "dropout": 0.1,
+  "betas": [
+    0.9,
+    0.999
+  ],
+  "weight_decay": 0.0,
+  "clip": 1.0,
+  "fp16": true
+}

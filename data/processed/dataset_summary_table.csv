@@ -1,0 +1,2 @@
+Dataset,Classes,Type,Avg length (tokens),Max length (tokens),Exceeding 512 (%),Train,Val,Test
+HARD (balanced),2,Sentiment,37.2,835,0.0202,72604,15559,15559

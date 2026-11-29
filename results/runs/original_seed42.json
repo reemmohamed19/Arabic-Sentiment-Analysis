@@ -1,0 +1,104 @@
+{
+  "variant": "original",
+  "seed": 42,
+  "best_epoch": 3,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.16436291617557303,
+      "val_loss": 0.1519031284035911,
+      "val_accuracy": 0.9566810206311459,
+      "val_error_rate_pct": 4.33189793688541,
+      "val_macro_f1": 0.9566616429914192
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.1054236962620536,
+      "val_loss": 0.1359100329126243,
+      "val_accuracy": 0.9637508837328878,
+      "val_error_rate_pct": 3.6249116267112247,
+      "val_macro_f1": 0.9637499012706428
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.08477402641763122,
+      "val_loss": 0.13224523275606015,
+      "val_accuracy": 0.9638151552156308,
+      "val_error_rate_pct": 3.618484478436923,
+      "val_macro_f1": 0.9638114233816586
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.06745510963535026,
+      "val_loss": 0.14658603241203974,
+      "val_accuracy": 0.9636223407674015,
+      "val_error_rate_pct": 3.6377659232598503,
+      "val_macro_f1": 0.9636180484083877
+    }
+  ],
+  "val": {
+    "epoch": 3,
+    "train_loss": 0.08477402641763122,
+    "val_loss": 0.13224523275606015,
+    "val_accuracy": 0.9638151552156308,
+    "val_error_rate_pct": 3.618484478436923,
+    "val_macro_f1": 0.9638114233816586
+  },
+  "test": {
+    "accuracy": 0.9620155536988239,
+    "error_rate_pct": 3.7984446301176145,
+    "macro_precision": 0.9623083930141978,
+    "macro_recall": 0.9620698428615588,
+    "macro_f1": 0.9620121164959464,
+    "precision_per_class": [
+      0.975,
+      0.9496167860283955
+    ],
+    "recall_per_class": [
+      0.9486621431314812,
+      0.9754775425916365
+    ],
+    "f1_per_class": [
+      0.9616507689312829,
+      0.96237346406061
+    ],
+    "support": [
+      7811,
+      7748
+    ],
+    "confusion_matrix": [
+      [
+        7410,
+        401
+      ],
+      [
+        190,
+        7558
+      ]
+    ],
+    "loss": 0.13872269105119028
+  },
+  "config": {
+    "base_model": "aubmindlab/bert-base-arabertv02",
+    "text_col": "bert_text",
+    "label_col": "label",
+    "max_len": 512,
+    "head_len": 128,
+    "tail_len": 382,
+    "batch_size": 24,
+    "epochs": 4,
+    "lr": 2e-05,
+    "layer_decay": 0.95,
+    "warmup_prop": 0.1,
+    "stlr_ratio": 32,
+    "dropout": 0.1,
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "weight_decay": 0.0,
+    "clip": 1.0,
+    "fp16": true
+  },
+  "base_model": "aubmindlab/bert-base-arabertv02"
+}

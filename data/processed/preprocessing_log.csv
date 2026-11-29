@@ -1,0 +1,7 @@
+step,rows
+Raw file,105698
+After removing missing/empty reviews,105698
+After removing neutral (rating 3),105698
+After removing reviews empty after cleaning (11),105687
+After removing texts with conflicting labels,105591
+After removing duplicates (on normalized text),103722

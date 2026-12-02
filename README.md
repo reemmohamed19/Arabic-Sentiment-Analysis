@@ -20,19 +20,21 @@ and duplicates (on normalized text), then makes a stratified 70/15/15 split with
 |---|---|---|---|
 | Paper: BERT-FiT, IMDb (English) | 5.40 | 94.60 | - |
 | Paper: BERT-FiT, Yelp P. (English) | 2.28 | 97.72 | - |
+| BiLSTM baseline (HARD) | 5.80 | 94.20 | 0.9420 |
 | **AraBERT, BERT-FiT (HARD)** | **3.80** | **96.20** | **0.9620** |
 
 ## Project parts
 | Part | Notebook | Details |
 |---|---|---|
 | Preprocessing & EDA | `notebooks/01_preprocessing_eda.ipynb` | [docs/preprocessing_eda_arabert.md](docs/preprocessing_eda_arabert.md) |
+| BiLSTM baseline & experiments | `notebooks/bilstm_baseline.ipynb` | BiLSTM baseline and controlled hyperparameter experiments (`results/baseline/`, `results/experiments/`) |
 | AraBERT fine-tuning | `notebooks/03_arabert_finetune.ipynb` | [docs/preprocessing_eda_arabert.md](docs/preprocessing_eda_arabert.md) |
 
 The trained AraBERT model (~540 MB) is on Google Drive: [results/arabert/model](https://drive.google.com/drive/folders/15Vdhaegg1c8cbog5tRKXgF74e1J2DNQP).
 
 ## Repository layout
 ```
-notebooks/        Jupyter notebooks (run on Google Colab)
+notebooks/        Jupyter notebooks (run on Google Colab / locally)
 src/finetune.py   shared training code used by notebook 03
 tests/            quick sanity tests: python -m pytest tests -q
 data/processed/   small summary tables (the big split files are on Drive)
@@ -43,10 +45,12 @@ docs/             detailed write-up of each part
 ## How to run
 1. Copy the repository to `MyDrive/projectall` on Google Drive (the `src/` folder must be there).
 2. Run `01_preprocessing_eda.ipynb` (CPU): downloads HARD and writes `data/processed/{train,val,test}.csv`.
-3. Run `03_arabert_finetune.ipynb` on a **T4 GPU** (about 40 minutes).
+3. Run `bilstm_baseline.ipynb` (CPU or GPU): trains the BiLSTM baseline and controlled experiments, and writes `results/baseline/baseline_metrics.json`.
+4. Run `03_arabert_finetune.ipynb` on a **T4 GPU** (about 40 minutes).
 
 ## Team contributions
 * **Basant Mohmed**: data preprocessing, EDA and the stratified split (notebook 01); AraBERT fine-tuning and evaluation (notebook 03).
+* **Syada Nabil**: BiLSTM baseline model, controlled hyperparameter experiments, and evaluation (`notebooks/bilstm_baseline.ipynb`).
 * _Other members: add one line each._
 
 ## References

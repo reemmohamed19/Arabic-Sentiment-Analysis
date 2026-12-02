@@ -14,9 +14,9 @@ This page documents **my part** of the team project: data preprocessing and EDA,
 | Model | Test accuracy | Test error rate | Macro-F1 |
 |---|---|---|---|
 | **AraBERT v0.2 (BERT-FiT, paper settings)** | **96.20%** | **3.80%** | **0.9620** |
-| BiLSTM baseline (team) | 94.31% | 5.69% | 0.9431 |
+| | BiLSTM baseline  | 94.20% | 5.80% | 0.9420 |
 
-AraBERT makes **33% fewer errors** than the baseline (3.80% vs 5.69%) on the same 15,559 test reviews.
+AraBERT makes **33% fewer errors** than the baseline (3.80% vs 5.80%) on the same 15,559 test reviews.
 
 ---
 
@@ -147,7 +147,7 @@ From `results/arabert/arabert_metrics.json` and `results/comparison_table.csv` (
 | Paper: BERT-FiT | Yelp P. (English) | 2.28 | 97.72 | - |
 | Paper: BERT-ITPT-FiT | IMDb (English) | 4.37 | 95.63 | - |
 | Paper: BERT-ITPT-FiT | Yelp P. (English) | 1.92 | 98.08 | - |
-| Team: BiLSTM baseline | HARD (Arabic) | 5.69 | 94.31 | 0.9431 |
+| Team: BiLSTM baseline | HARD (Arabic) | 5.80 | 94.20 | 0.9420 |
 | **Ours: AraBERT (BERT-FiT)** | **HARD (Arabic)** | **3.80** | **96.20** | **0.9620** |
 
 The paper's rows are on English datasets and are only a rough reference (different language, data and labels).

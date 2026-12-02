@@ -1,0 +1,11 @@
+{
+    "max_len": 100,
+    "vocab_size": 15000,
+    "embedding_dim": 128,
+    "hidden_dim": 128,
+    "dropout": 0.3,
+    "batch_size": 64,
+    "learning_rate": 0.001,
+    "best_epoch": 2,
+    "best_validation_macro_f1": 0.9442684876706473
+}

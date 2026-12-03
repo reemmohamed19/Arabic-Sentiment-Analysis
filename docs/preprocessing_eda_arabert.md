@@ -14,9 +14,9 @@ This page documents **my part** of the team project: data preprocessing and EDA,
 | Model | Test accuracy | Test error rate | Macro-F1 |
 |---|---|---|---|
 | **AraBERT v0.2 (BERT-FiT, paper settings)** | **96.20%** | **3.80%** | **0.9620** |
-| | BiLSTM baseline  | 94.20% | 5.80% | 0.9420 |
+| BiLSTM baseline (team) | 94.20% | 5.80% | 0.9420 |
 
-AraBERT makes **33% fewer errors** than the baseline (3.80% vs 5.80%) on the same 15,559 test reviews.
+AraBERT makes **about 34% fewer errors** than the baseline (3.80% vs 5.80%) on the same 15,559 test reviews.
 
 ---
 

@@ -23,10 +23,22 @@ and duplicates (on normalized text), then makes a stratified 70/15/15 split with
 | BiLSTM baseline (HARD) | 5.80 | 94.20 | 0.9420 |
 | **AraBERT, BERT-FiT (HARD)** | **3.80** | **96.20** | **0.9620** |
 
+## Bonus: improving the model
+We continued pre-training AraBERT on the training reviews (masked language model) before fine-tuning (**BERT-ITPT-FiT**),
+and compared it with our original model (**BERT-FiT**) on the same split, with 3 seeds each (42, 43, 44). The decision was made on the validation set.
+
+| Model | Mean val error % | Test error % (mean ± std) | Accuracy % | Macro-F1 |
+|---|---|---|---|---|
+| BERT-FiT (original) | 3.62 | 3.78 ± 0.04 | 96.22 | 0.9622 |
+| **BERT-ITPT-FiT (modified)** | **3.48** | **3.71 ± 0.04** | **96.29** | **0.9629** |
+
+Details: [docs/bonus_itpt.md](docs/bonus_itpt.md).
+
 ## Project parts
 | Part | Notebook | Details |
 |---|---|---|
 | Preprocessing & EDA | `notebooks/01_preprocessing_eda.ipynb` | [docs/preprocessing_eda_arabert.md](docs/preprocessing_eda_arabert.md) |
+| Bonus: further pre-training (ITPT) | `notebooks/04_bonus_itpt.ipynb` | [docs/bonus_itpt.md](docs/bonus_itpt.md) |
 | BiLSTM baseline & experiments | `notebooks/bilstm_baseline.ipynb` | BiLSTM baseline and controlled hyperparameter experiments (`results/baseline/`, `results/experiments/`) |
 | AraBERT fine-tuning | `notebooks/03_arabert_finetune.ipynb` | [docs/preprocessing_eda_arabert.md](docs/preprocessing_eda_arabert.md) |
 
@@ -47,9 +59,10 @@ docs/             detailed write-up of each part
 2. Run `01_preprocessing_eda.ipynb` (CPU): downloads HARD and writes `data/processed/{train,val,test}.csv`.
 3. Run `bilstm_baseline.ipynb` (CPU or GPU): trains the BiLSTM baseline and controlled experiments, and writes `results/baseline/baseline_metrics.json`.
 4. Run `03_arabert_finetune.ipynb` on a **T4 GPU** (about 40 minutes).
+5. Bonus: run `04_bonus_itpt.ipynb` on a **T4 GPU** (about 30 minutes of further pre-training + 6 runs of about 40 minutes; finished runs are skipped).
 
 ## Team contributions
-* **Basant Mohmed**: data preprocessing, EDA and the stratified split (notebook 01); AraBERT fine-tuning and evaluation (notebook 03).
+* **Basant Mohmed**: data preprocessing, EDA and the stratified split (notebook 01); AraBERT fine-tuning and evaluation (notebook 03); bonus: further pre-training with 3 seeds (notebook 04).
 * **Syada Nabil**: BiLSTM baseline model, controlled hyperparameter experiments, and evaluation (`notebooks/bilstm_baseline.ipynb`).
 * _Other members: add one line each._
 

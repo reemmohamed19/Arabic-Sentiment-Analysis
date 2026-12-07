@@ -131,21 +131,54 @@ def make_loader(df, tokenizer, cfg, shuffle, seed=0, batch_size=None):
 
 # ---------------- Model ----------------
 # AraBERT + one linear layer on the [CLS] token -> 2 classes
+
 class AraBertClsClassifier(nn.Module):
-    def __init__(self, base_model, num_labels=2, dropout=0.1):
+
+    def __init__(
+        self,
+        base_model,
+        num_labels=2,
+        dropout=0.1,
+        load_pretrained=True
+    ):
         super().__init__()
-        config = AutoConfig.from_pretrained(base_model, hidden_dropout_prob=dropout,
-                                            attention_probs_dropout_prob=dropout)
-        self.encoder = AutoModel.from_pretrained(base_model, config=config)
-        self.encoder.pooler = None            # use [CLS] directly, no pooler
+
+        config = AutoConfig.from_pretrained(
+            base_model,
+            hidden_dropout_prob=dropout,
+            attention_probs_dropout_prob=dropout
+        )
+
+        if load_pretrained:
+            self.encoder = AutoModel.from_pretrained(
+                base_model,
+                config=config
+            )
+        else:
+            self.encoder = AutoModel.from_config(config)
+
+        self.encoder.pooler = None
+
         self.dropout = nn.Dropout(dropout)
-        self.classifier = nn.Linear(config.hidden_size, num_labels)
+
+        self.classifier = nn.Linear(
+            config.hidden_size,
+            num_labels
+        )
+
         nn.init.normal_(self.classifier.weight, std=0.02)
         nn.init.zeros_(self.classifier.bias)
 
     def forward(self, input_ids, attention_mask):
-        hidden = self.encoder(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state
-        return self.classifier(self.dropout(hidden[:, 0]))
+
+        hidden = self.encoder(
+            input_ids=input_ids,
+            attention_mask=attention_mask
+        ).last_hidden_state
+
+        return self.classifier(
+            self.dropout(hidden[:, 0])
+        )
 
 
 # ---------------- Optimizer ----------------
@@ -475,15 +508,35 @@ def save_demo_model(model, tokenizer, cfg, out_dir):
     save_json(out_dir / 'meta.json', meta)
 
 
+
 def load_demo_model(model_dir, device=None):
+
     device = device or get_device()
     model_dir = Path(model_dir)
+
     with open(model_dir / 'meta.json', encoding='utf-8') as f:
         meta = json.load(f)
+
     tokenizer = AutoTokenizer.from_pretrained(model_dir)
-    model = AraBertClsClassifier(meta['base_model'], num_labels=2, dropout=meta['dropout'])
-    model.load_state_dict(torch.load(model_dir / 'classifier_state.pt', map_location='cpu'))
+
+    # Create model architecture without downloading pretrained weights
+    model = AraBertClsClassifier(
+        meta['base_model'],
+        num_labels=2,
+        dropout=meta['dropout'],
+        load_pretrained=False
+    )
+
+    # Load the complete locally saved model weights
+    state_dict = torch.load(
+        model_dir / 'classifier_state.pt',
+        map_location='cpu'
+    )
+
+    model.load_state_dict(state_dict)
+
     return model.to(device).eval(), tokenizer, meta
+
 
 
 # predict [negative, positive] probabilities for new reviews

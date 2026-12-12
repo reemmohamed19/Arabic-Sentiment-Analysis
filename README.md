@@ -62,7 +62,7 @@ docs/             detailed write-up of each part
 5. Bonus: run `04_bonus_itpt.ipynb` on a **T4 GPU** (about 30 minutes of further pre-training + 6 runs of about 40 minutes; finished runs are skipped).
 
 ## Team contributions
-* **Basant Mohmed**: data preprocessing, EDA and the stratified split (notebook 01); AraBERT fine-tuning and evaluation (notebook 03); bonus: further pre-training with 3 seeds (notebook 04).
+* **Basant Mohamed** **&** **tasneem khaled** :  AraBERT fine-tuning and evaluation (notebook 03); bonus: further pre-training with 3 seeds (notebook 04).
 * **Syada Nabil**: BiLSTM baseline model, controlled hyperparameter experiments, and evaluation (`notebooks/bilstm_baseline.ipynb`).
 * _Other members: add one line each._
 

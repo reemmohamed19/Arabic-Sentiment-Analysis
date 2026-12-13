@@ -42,7 +42,7 @@ def pad_sequence(sequence, max_len=100, pad_idx=0):
 
 
 class BiLSTMClassifier(nn.Module):
-    """Bidirectional LSTM sentiment classifier matching `notebooks/bilstm_baseline.ipynb`."""
+    """Bidirectional LSTM sentiment classifier matching `notebooks/02_bilstm_baseline.ipynb`."""
 
     def __init__(
         self,

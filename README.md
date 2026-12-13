@@ -39,7 +39,7 @@ Details: [docs/bonus_itpt.md](docs/bonus_itpt.md).
 |---|---|---|
 | Preprocessing & EDA | `notebooks/01_preprocessing_eda.ipynb` | [docs/preprocessing_eda_arabert.md](docs/preprocessing_eda_arabert.md) |
 | Bonus: further pre-training (ITPT) | `notebooks/04_bonus_itpt.ipynb` | [docs/bonus_itpt.md](docs/bonus_itpt.md) |
-| BiLSTM baseline & experiments | `notebooks/bilstm_baseline.ipynb` | BiLSTM baseline and controlled hyperparameter experiments (`results/baseline/`, `results/experiments/`) |
+| BiLSTM baseline & experiments | `notebooks/02_bilstm_baseline.ipynb` | BiLSTM baseline and controlled hyperparameter experiments (`results/baseline/`, `results/experiments/`) |
 | AraBERT fine-tuning | `notebooks/03_arabert_finetune.ipynb` | [docs/preprocessing_eda_arabert.md](docs/preprocessing_eda_arabert.md) |
 
 The trained AraBERT model (~540 MB) is on Google Drive: [results/arabert/model](https://drive.google.com/drive/folders/15Vdhaegg1c8cbog5tRKXgF74e1J2DNQP).
@@ -47,7 +47,10 @@ The trained AraBERT model (~540 MB) is on Google Drive: [results/arabert/model](
 ## Repository layout
 ```
 notebooks/        Jupyter notebooks (run on Google Colab / locally)
-src/finetune.py   shared training code used by notebook 03
+src/finetune.py   shared training code used by notebooks 03 and 04
+src/baseline.py   BiLSTM model and prediction helpers (used by app.py)
+src/evaluation.py evaluates both models on the same test set
+app.py            Streamlit demo
 tests/            quick sanity tests: python -m pytest tests -q
 data/processed/   small summary tables (the big split files are on Drive)
 results/          figures, metrics, training curves, confusion matrix, predictions
@@ -57,14 +60,29 @@ docs/             detailed write-up of each part
 ## How to run
 1. Copy the repository to `MyDrive/projectall` on Google Drive (the `src/` folder must be there).
 2. Run `01_preprocessing_eda.ipynb` (CPU): downloads HARD and writes `data/processed/{train,val,test}.csv`.
-3. Run `bilstm_baseline.ipynb` (CPU or GPU): trains the BiLSTM baseline and controlled experiments, and writes `results/baseline/baseline_metrics.json`.
+3. Run `02_bilstm_baseline.ipynb` (CPU or GPU): trains the BiLSTM baseline and controlled experiments, and writes `results/baseline/baseline_metrics.json`.
 4. Run `03_arabert_finetune.ipynb` on a **T4 GPU** (about 40 minutes).
 5. Bonus: run `04_bonus_itpt.ipynb` on a **T4 GPU** (about 30 minutes of further pre-training + 6 runs of about 40 minutes; finished runs are skipped).
+6. Evaluation (CPU, a few seconds): from the repository root run `python src/evaluation.py`, then `notebooks/05_evaluation.ipynb`. Results go to `results/evaluation/`.
+
+### Demo app (bonus)
+1. `pip install -r requirements.txt`
+2. Download the trained AraBERT folder from [Google Drive](https://drive.google.com/drive/folders/15Vdhaegg1c8cbog5tRKXgF74e1J2DNQP) into `results/arabert/model/`
+   (it must contain `classifier_state.pt`, `meta.json` and the tokenizer files). The BiLSTM model is already in `results/baseline/`.
+3. From the repository root: `streamlit run app.py`
+
+### Tests
+`python -m pytest tests -q` (no GPU or internet needed).
 
 ## Team contributions
-* **Basant Mohamed** **&** **tasneem khaled** :  AraBERT fine-tuning and evaluation (notebook 03); bonus: further pre-training with 3 seeds (notebook 04).
-* **Syada Nabil**: BiLSTM baseline model, controlled hyperparameter experiments, and evaluation (`notebooks/bilstm_baseline.ipynb`).
-* _Other members: add one line each._
+| Member | Contribution |
+|---|---|
+| **Reem Mohamed** | Repository setup, dataset choice and link, EDA and preprocessing (notebook 01) |
+| **Basant Mohamed** | AraBERT fine-tuning and test evaluation (notebook 03, `src/finetune.py`), docs |
+| **Tasneem Khaled** | AraBERT fine-tuning (notebook 03); bonus: further pre-training with 3 seeds (notebook 04, `docs/bonus_itpt.md`) |
+| **Syada Nabil** | BiLSTM baseline, controlled hyperparameter experiments (notebook 02, `src/baseline.py`) |
+| **Radwa Elmaghawry** | Evaluation and error analysis of both models (`src/evaluation.py`, notebook 05); Streamlit demo (`app.py`) |
+| **Sondos khaled** | Report&presentation |_
 
 ## References
 * Sun, C., Qiu, X., Xu, Y., Huang, X. (2019). How to Fine-Tune BERT for Text Classification? arXiv:1905.05583.
